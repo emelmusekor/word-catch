@@ -144,7 +144,7 @@ function say(text){
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.replace(/\bTV\b/g,'T V'));
     u.lang='en-US'; if(enVoice) u.voice=enVoice;
-    u.rate = G.grade===6 ? .9 : .78; u.pitch=1.05;
+    u.rate = G.grade===6 ? .9 : .78; u.pitch=1.05; u.onstart=()=>{ G.heard=true; };
     speechSynthesis.speak(u);
   }catch(e){}
 }
@@ -346,6 +346,7 @@ const zoneNow = () => G.chal ? Math.floor(G.caught/8)%4 : (G.spec?G.spec.zone:0)
 const SAY_START = ['listen','spell','boss','first','rev','fake'];
 const SAY_AFTER = ['mean','pic','sent','qa','fill','fakeSent','order'];
 
+const FAILS={};
 function startStage(g,u,si){
   show('game'); actx();
   const NS=NSof(g); si=Math.max(0,Math.min(NS-1,si|0));
@@ -357,7 +358,7 @@ function startStage(g,u,si){
   const w=wl(g); G.own=w.own; G.wideN=w.wide;
   G.px=G.tx=W/2; G.mood=''; G.bossHP=G.bossMax=0; G.bossHit=0;
   G.before={stars:totalStars(), unlocked:unlockedN(), medal:G.chal?0:medal(g,u)};
-  G.baseMax=(G.spec&&G.spec.hp)||3; G.maxHearts=G.baseMax+w.hp; G.hearts=G.maxHearts;
+  G.baseMax=(G.spec&&G.spec.hp)||4; G.help=(!G.chal&&(FAILS[g+'-'+u+'-'+si]||0)>=2)?1:0; if(G.help) G.baseMax++; G.maxHearts=G.baseMax+w.hp; G.hearts=G.maxHearts;
   if(G.chal){ G.queue=[]; G.firstPass=0; G.maxHearts=3+w.hp; G.hearts=G.maxHearts; }
   else if(G.spec.rush){ G.queue=[]; G.firstPass=0; G.rush=newRush(g,u); }
   else {
@@ -409,8 +410,10 @@ function startRound(item){
   const en=WS.enOf(item);
   if(item.kind==='qa') setTimeout(()=>{ if(G.round===R && !G.over) say(item.q.en); },250);
   else if(SAY_START.includes(item.kind)) setTimeout(()=>{ if(G.round===R && !G.over) say(en); },250);
+  if(item.kind==='listen'){ G.heard=false; setTimeout(()=>{ if(G.round===R && !G.over && !G.heard && ttsAvail() && sndOn) revealListen(R); },3200); }
   if(item.kind==='boss' && G.doneFirst===0) SFX.boss();
 }
+function revealListen(R){ if(G.round!==R||G.over||R.reveal) return; R.reveal=true; setPrompt(); }
 function setPrompt(){
   const R=G.round, it=R.item, w=it.w, p=$('#prompt'); p.innerHTML=''; p.classList.remove('long');
   const snd=en=>{ const b=document.createElement('button'); b.className='snd'; b.innerHTML=SVG.speaker; b.onclick=e=>{ e.stopPropagation(); say(en); }; return b; };
@@ -419,7 +422,10 @@ function setPrompt(){
     if(blank){ const parts=main.split('____'); m.appendChild(document.createTextNode(parts[0])); const u=document.createElement('u'); u.className='bl'; u.innerHTML='&nbsp;&nbsp;&nbsp;&nbsp;'; m.appendChild(u); m.appendChild(document.createTextNode(parts[1]||'')); }
     else m.textContent=main; wr.appendChild(m); const sb=document.createElement('span'); sb.className='sub'; sb.textContent=sub; wr.appendChild(sb); p.appendChild(wr); if(main.length>26) p.classList.add('long'); };
   const en=WS.enOf(it), k=it.kind;
-  if(k==='listen'){ if(ttsAvail()){ p.appendChild(snd(en)); txt('잘 들어 보세요'); } else txt(en); }
+  if(k==='listen'){
+    if(ttsAvail() && sndOn && !R.reveal){ p.appendChild(snd(en)); txt('잘 들어 보세요');
+      const nb=document.createElement('button'); nb.className='nosnd'; nb.textContent='안 들려요'; nb.onclick=e=>{ e.stopPropagation(); revealListen(R); }; p.appendChild(nb); }
+    else { txt(en); if(ttsAvail() && sndOn) p.appendChild(snd(en)); } }
   else if(k==='mean') txt(w.ko);
   else if(k==='pic'){ if(w.emoji){ p.innerHTML='<span class="em">'+w.emoji+'</span>'; } else txt(w.ko); }
   else if(k==='sent'){ txt(it.s.ko); if(ttsAvail()) p.appendChild(snd(en)); }
@@ -440,22 +446,24 @@ function fitText(text,maxW,fs0,minFs,bold){
   while(ctx.measureText(text).width>maxW && fs>minFs){ fs-=1; ctx.font=(bold?'900 ':'800 ')+fs+'px "Malgun Gothic","Trebuchet MS",sans-serif'; }
   return {fs, ok: ctx.measureText(text).width<=maxW};
 }
-function labelLines(text,maxW,fs0,minFs){
-  let r=fitText(text,maxW,fs0,minFs,true); if(r.ok) return {lines:[text],fs:r.fs};
-  const ws=text.split(' '); let best=null;
+function labelLines(text,maxW,fs0,minFs,pref){
+  const one=fitText(text,maxW,fs0,minFs,true), ws=text.split(' '), pf=(pref===undefined?.72:pref);
+  if(one.ok && (ws.length<2 || one.fs>=fs0*pf)) return {lines:[text],fs:one.fs};
+  let best=null;
   if(ws.length>1){ let bd=1e9, bi=1; for(let i=1;i<ws.length;i++){ const a=ws.slice(0,i).join(' '), b=ws.slice(i).join(' '); const d=Math.abs(a.length-b.length); if(d<bd){bd=d;bi=i;} }
     const a=ws.slice(0,bi).join(' '), b=ws.slice(bi).join(' ');
-    for(let fs=fs0;fs>=minFs;fs--){ ctx.font='900 '+fs+'px "Malgun Gothic","Trebuchet MS",sans-serif'; if(Math.max(ctx.measureText(a).width,ctx.measureText(b).width)<=maxW){ best={lines:[a,b],fs}; break; } }
+    for(let fs=Math.floor(fs0);fs>=minFs;fs--){ ctx.font='900 '+fs+'px "Malgun Gothic","Trebuchet MS",sans-serif'; if(Math.max(ctx.measureText(a).width,ctx.measureText(b).width)<=maxW){ best={lines:[a,b],fs}; break; } }
     if(!best) best={lines:[a,b],fs:minFs}; }
-  return best||{lines:[text],fs:minFs};
+  if(best && (!one.ok || best.fs>one.fs)) return best;
+  return {lines:[text],fs:one.fs};
 }
 const hudBottom = () => { const r=$('#prompt').getBoundingClientRect(); return Math.max(110*S, r.bottom+10); };
 function fallTime(){
   const sp=G.spec, base=G.grade===4?8.2:7.0;
   const z=G.chal?.6:(sp?sp.zone*.55:0), prog=G.chal?G.caught*.1:G.doneFirst*.18;
   const k=G.round?G.round.kind:'';
-  const adj=(k==='spell'||k==='sent'||k==='qa'||k==='fakeSent'||k==='fill')?1.5:(k==='order'?-3.2:0);
-  const f=(sp&&sp.f?sp.f:1)*((G.t-G.inputT>5&&!G.chal)?.6:1);
+  const adj=(k==='spell'||k==='sent'||k==='qa'||k==='fakeSent'||k==='fill')?1.5:(k==='order'?-1.8:0);
+  const f=(sp&&sp.f?sp.f:1)*((G.t-G.inputT>5&&!G.chal)?.6:1)*(G.help?1.25:1);
   return Math.max(G.chal?3.2:(f<1?2.6:3.2),(base+adj-z-prog-Math.min(G.combo,10)*.12)*f);
 }
 function bubbleCol(){ return (G.grade===6?LANE_COL6:LANE_COL)[rnd(LANE_COL.length)]; }
@@ -509,6 +517,7 @@ function onCatch(b){
     SFX.catch(G.combo); burst(b.x,b.y,'#ffd23f',16); setMood('happy',.6); b.st='gone';
     G.bubbles.forEach(o=>{ if(o!==b&&o.st==='fall'&&!o.gold){ o.st='pop'; o.age=0; burst(o.x,o.y,'#fff',5); } });
     if(G.combo>=3&&G.combo%3===0) comboFlash('콤보 ×'+G.combo+'!');
+    if(G.combo%4===0 && G.hearts<G.maxHearts && !(G.spec&&G.spec.boss)){ G.hearts++; drawHearts(); floatText('하트 +1',b.x,b.y-70*S,'#ff9ab0'); }
     if(multiOf(R)){
       R.sub++; if(it.kind==='boss'){ G.bossHP--; G.bossHit=.4; }
       if(R.sub>=R.nsteps){ if(SAY_AFTER.includes(it.kind)) say(WS.enOf(it)); return finishItem(); }
@@ -562,7 +571,7 @@ function spawnRush(){
   const has=x=>G.bubbles.some(b=>b.st==='fall'&&b.word===x.en); let w=null;
   if(!has(T)) w=T; else if(r.q[0]&&!has(r.q[0])&&Math.random()<.65) w=r.q[0]; else if(Math.random()<.5){ w=r.q[rnd(2)]; } else { const wr=WS.rushWrong(g,r.u,T,6); w=wr[rnd(wr.length)]||T; }
   if(!w||(w.en!==T.en&&WS.wordConflictPub&&WS.wordConflictPub(w,T))) w=T;
-  const bw=Math.min(laneW-6,170*S), bh=54*S, rr=labelLines(w.en,bw-24*S,26*S,13), y0=hudB+bh/2+4*S, ft=g===4?5.0:4.2;
+  const bw=Math.min(laneW-6,170*S), bh=54*S, rr=labelLines(w.en,bw-24*S,26*S,13,0), y0=hudB+bh/2+4*S, ft=g===4?5.0:4.2;
   G.bubbles.push({x:10*S+laneW*(lane+.5),y:y0,bw,bh,lines:rr.lines,fs:rr.fs,correct:w.en===T.en,word:w.en,text:w.en,col:bubbleCol(),vy:(rimY()-y0)/ft,y0,ph:Math.random()*6,age:0,st:'fall',a:1,lane});
   if(Math.random()<.12){ const gy=hudB+40*S; G.bubbles.push({x:60*S+Math.random()*(W-120*S),y:gy,bw:54*S,bh:54*S,lines:['★'],fs:34*S,correct:false,gold:true,text:'★',col:['#ffe45c','#f2a900'],vy:(rimY()-gy)/(ft*1.1),y0:gy,ph:0,age:0,st:'fall',a:1}); }
 }
@@ -630,6 +639,10 @@ function autoMove(){
   let tgt=(G.auto==='bad'&&bad)?bad:good;
   if(G.auto==='mix'&&good&&(G.caught%4===2)) tgt=bad||good;
   if(G.auto==='once'&&G.caught===2&&G.hearts===G.maxHearts&&bad) tgt=bad;
+  if(G.auto==='mid' && !G.rush){ const R=G.round; if(R.done||R.dead||R.missDone||R.respawn||R.waitSpawn||G.hearts<=0) return;
+    if(R.midSub!==R.sub){ R.midSub=R.sub; { const k=R.item.kind; R.midBad=Math.random()<(k==='boss'?.08:k==='order'?.1:(k==='spell'||k==='first')?.12:.25); } R.midT=G.t+1+Math.random()*2.4; }
+    if(G.t<R.midT) return; const pick=(R.midBad&&bad)?bad:good; R.midBad=false; R.midT=G.t+.8+Math.random()*1.2;
+    if(pick&&pick.age>.25){ G.px=G.tx=pick.x; catchBubble(pick); } return; }
   if(tgt){ G.tx=tgt.x;
     if(G.auto==='good'||G.auto==='once'||G.auto==='mix'){ const th=G.hz.find(h=>h.age>.9&&h.y>rimY()-320*S&&Math.abs(h.x-tgt.x)<90*S); if(th) G.tx=tgt.x+(th.x<tgt.x?1:-1)*Math.min(tgt.bw*.22,36*S); } }
   if(G.auto==='bad'&&!bad&&good) G.tx = good.x<W/2 ? W-30 : 30;
@@ -642,7 +655,7 @@ function update(dt){
   const dir=((keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0))*(G.mirror?-1:1);
   if(dir) G.tx=Math.max(30,Math.min(W-30,G.tx+dir*760*S*dt));
   if(G.auto && G.round && !G.over) autoMove();
-  if(G.auto==='idle'){} else if(G.stun<=0){ const dx=G.tx-G.px, mv=Math.sign(dx)*Math.min(Math.abs(dx),(G.auto?1400:2600)*S*dt); G.px+=mv; }
+  if(G.auto==='idle'){} else if(G.stun<=0){ const dx=G.tx-G.px, mv=Math.sign(dx)*Math.min(Math.abs(dx),(G.auto==='mid'?650:G.auto?1400:2600)*S*dt); G.px+=mv; }
   for(const p of G.parts){ p.t+=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=500*dt; } G.parts=G.parts.filter(p=>p.t<p.life);
   for(const f of G.floats){ f.age+=dt; f.y-=40*dt; } G.floats=G.floats.filter(f=>f.age<f.life);
   if(G.over) return;
@@ -666,6 +679,7 @@ function update(dt){
 /* ---------- 끝 ---------- */
 function endStage(win){
   if(G.over) return; G.over=true; const g=G.grade, u=G.unit, si=G.stage, sp=G.spec;
+  if(!G.chal){ const fk=g+'-'+u+'-'+si; FAILS[fk]=win?0:(FAILS[fk]||0)+1; }
   let stars=0, newSticker=false;
   if(G.chal){
     const b=chalBest(g), nb={n:Math.max(b.n,G.caught),combo:Math.max(b.combo,G.best)}; store.set('chal'+g,nb);
@@ -750,7 +764,7 @@ function draw(){
   if(G.wind){ ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3*S; ctx.lineCap='round'; for(let i=0;i<9;i++){ const x=(((i*131+G.windX)%W)+W)%W, y=H*.14+((i*83)%(H*.62)), L=(26+i%3*10)*S*Math.sign(G.wind); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+L,y); ctx.stroke(); } }
   if(G.round && G.round.kind==='boss') drawBoss(hue);
   for(const h of G.hz) (G.grade===6?WL.hazard6:WL.hazard4)(ctx,h.x,h.y,h.r,G.t,h.age);
-  for(const b of G.bubbles) drawBubble(b);
+  for(const b of G.bubbles) if(b.gold) drawBubble(b); for(const b of G.bubbles) if(!b.gold) drawBubble(b);
   const ch=Object.assign({},chars(G.grade)[curChar(G.grade)],{wk:wideK()});
   drawChar(ctx,ch,G.px,baseY(),S*1.0,G.t,G.stun>0?'sad':G.mood);
   if(G.stun>0){ ctx.fillStyle='#ffe45c'; for(let i=0;i<4;i++){ const a=G.t*6+i*1.57; WL.circ(ctx,G.px+Math.cos(a)*30*S,baseY()-148*S+Math.sin(a)*8*S,4*S); } }

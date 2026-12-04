@@ -175,15 +175,23 @@ function letterLabels(it,R,n){
 function wordLabels(it,g,n,f){
   const pool=allWords(g), own=pool.filter(w=>w.u===it.u), ok=w=>!wordConflict(w,it.w);
   const used=new Set([it.w[f].toLowerCase()]), out=[];
-  shuffle(own).filter(ok).slice(0,Math.ceil((n-1)*.6)).forEach(w=>{ if(!used.has(w[f].toLowerCase())){ used.add(w[f].toLowerCase()); out.push(w); } });
-  for(const w of shuffle(pool)){ if(out.length>=n-1) break; if(!ok(w)||used.has(w[f].toLowerCase())) continue; used.add(w[f].toLowerCase()); out.push(w); }
+  /* 보기는 그 단원 낱말 먼저, 모자라면 가까운 앞 단원 -> 뒤 단원 순서 */
+  const near=shuffle(pool.filter(w=>w.u!==it.u)).sort((a,b)=>{ const da=a.u<it.u?it.u-a.u:100+a.u-it.u, db=b.u<it.u?it.u-b.u:100+b.u-it.u; return da-db; });
+  for(const w of shuffle(own).concat(near)){ if(out.length>=n-1) break; if(!ok(w)||used.has(w[f].toLowerCase())) continue; used.add(w[f].toLowerCase()); out.push(w); }
   return [{t:it.w[f],c:true}].concat(out.map(w=>({t:w[f],c:false})));
 }
 function sentLabels(it,g,n){
   const pool=allSents(g), own=pool.filter(s=>s.u===it.u), oth=pool.filter(s=>s.u!==it.u);
-  const same=shuffle(own).filter(s=>!sentConflict(s,it.s)).slice(0,Math.ceil((n-1)/2)), used=new Set(same.map(s=>s.en));
-  const more=shuffle(oth.concat(own)).filter(s=>!sentConflict(s,it.s)&&!used.has(s.en)).slice(0,n-1-same.length);
-  return [{t:it.s.en,c:true}].concat(same.concat(more).map(s=>({t:s.en,c:false})));
+  const endOf=t=>{ const m=/[.?!]+$/.exec(t); return m?m[0][0]:''; }, P=endOf(it.s.en);
+  const dist=u=>u<it.u?it.u-u:100+u-it.u;
+  const okS=s=>!sentConflict(s,it.s);
+  /* 끝 부호(. ? !)가 같은 문장을 먼저: 부호만 보고 고르는 길 막기 */
+  const ordered=shuffle(own).filter(okS).concat(shuffle(oth).sort((a,b)=>dist(a.u)-dist(b.u)).filter(okS));
+  const same=ordered.filter(s=>endOf(s.en)===P), diff=ordered.filter(s=>endOf(s.en)!==P);
+  const ownFirst=same.filter(s=>s.u===it.u).slice(0,Math.ceil((n-1)/2));
+  const used=new Set(ownFirst.map(s=>s.en)), picked=ownFirst.slice();
+  same.concat(diff).forEach(s=>{ if(picked.length<n-1&&!used.has(s.en)){ used.add(s.en); picked.push(s); } });
+  return [{t:it.s.en,c:true}].concat(picked.map(s=>({t:s.en,c:false})));
 }
 let _koOf=null;
 function koOfAnswer(g){ if(_koOf&&_koOf.g===g) return _koOf.m; const m={}; units(g).forEach(u=>{ u.sentences.forEach(s=>m[s.en]=s.ko); (u.qa||[]).forEach(q=>m[q.a]=q.ko[1]); }); _koOf={g,m}; return m; }
