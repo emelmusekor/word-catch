@@ -149,7 +149,9 @@ function show(id){ screens.forEach(s=>$('#'+s).classList.toggle('show', s===id))
 function refreshSnd(){ $('#bSound').innerHTML=SVG.snd(sndOn); $('#pSound').textContent='소리 '+(sndOn?'켬':'끔'); }
 function toggleSnd(){ sndOn=!sndOn; store.set('snd',sndOn); if(!sndOn){ try{speechSynthesis.cancel();}catch(e){} } refreshSnd(); if(sndOn) SFX.tap(); }
 
+const bestKey = () => (G.chal?G.grade+'-0-0':G.grade+'-'+G.unit+'-'+(G.stage+1));
 function renderTitle(){
+  $('#bColl').innerHTML='<img src="'+charURL(Math.min(charSel,unlockedN()-1))+'" alt="">모음집';
   document.querySelectorAll('#title .gb').forEach(b=>b.classList.toggle('on',+b.dataset.g===sel.g));
   const grid=$('#unitGrid'); grid.innerHTML='';
   units(sel.g).forEach((U,i)=>{
@@ -177,7 +179,8 @@ function openStages(u){
     const open = i===0 || p.stars[i-1]>0, b=document.createElement('button');
     b.className='sc'+(open?'':' lock')+(S.id==='boss'?' boss':'');
     b.innerHTML=stageIcon(S.icon)+'<b>'+(i+1)+'. '+S.name+'</b><div class="stars">'+[1,2,3].map(n=>SVG.star(p.stars[i]>=n)).join('')+'</div>';
-    if(open) b.onclick=()=>{ SFX.tap(); startStage(sel.g,u,i); };
+    if(!open) b.insertAdjacentHTML('beforeend','<svg class="lk" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3" fill="#6a7aa6"/><path d="M8 10V7a4 4 0 018 0v3" stroke="#6a7aa6" stroke-width="3" fill="none"/></svg>');
+    b.onclick=open ? ()=>{ SFX.tap(); startStage(sel.g,u,i); } : ()=>{ SFX.wrong(); b.classList.remove('shk'); void b.offsetWidth; b.classList.add('shk'); };
     grid.appendChild(b);
   });
   show('stages');
@@ -298,7 +301,7 @@ function buildItems(g,u,si){
 }
 function startStage(g,u,si){
   show('game'); actx();
-  G.grade=g; G.unit=u; G.stage=si; G.chal=(u===0); G.over=false; G.paused=false; G.hearts=3; G.combo=0; G.best=0; G.caught=0; G.score=0; G.newMast=0; G.retry=[]; G.idx=0; G.bubbles=[]; G.parts=[]; G.floats=[]; G.wait=.6; G.round=null; G.started=true; G.redo=0; try{ CL.begin(); }catch(e){}
+  G.grade=g; G.unit=u; G.stage=si; G.chal=(u===0); G.over=false; G.paused=false; G.hearts=3; G.combo=0; G.best=0; G.caught=0; G.score=0; G.newMast=0; G.retry=[]; G.idx=0; G.bubbles=[]; G.parts=[]; G.floats=[]; G.wait=.6; G.round=null; G.started=true; G.redo=0; G.missed=[]; $('#scoreChip').textContent='0점'; try{ CL.begin(); }catch(e){}
   document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'));
   G.px=G.tx=W/2; G.mood=''; G.bossHP=G.bossMax=0; G.bossHit=0;
   G.before={stars:totalStars(), unlocked:unlockedN(), had:G.chal?null:up(g,u).stars[si]};
@@ -447,12 +450,16 @@ function comboFlash(txt){ const c=$('#combo'); c.textContent=txt; c.classList.re
 
 function loseHeart(){
   G.hearts=Math.max(0,G.hearts-1); G.combo=0; drawHearts(); const hs=$('#hearts').children; if(hs[G.hearts]) hs[G.hearts].classList.add('pop');
+  { const it=G.round.item, o=it.w?{en:it.w.en,ko:it.w.ko}:{en:it.s.en,ko:it.s.ko}; if(!G.missed.some(m=>m.en===o.en)) G.missed.push(o); }
   G.shake=.35; setMood('sad',.9); G.round.miss=true; if(G.screen==='game') G.bossHit=.4;
 }
 function onCatch(b){
   const R=G.round, it=R.item;
   if(b.correct){
-    G.combo++; if(G.combo>G.best) G.best=G.combo; G.score+=10+Math.min(G.combo,10)*2;
+    G.combo++; if(G.combo>G.best) G.best=G.combo;
+    const fr=Math.min(1,b.age*b.vy/Math.max(1,rimY()-hudBottom())), bonus=Math.round(10*(1-fr)), add=10+Math.min(G.combo,10)*2+bonus; G.score+=add;
+    { const sc=$('#scoreChip'); sc.textContent=G.score+'점'; sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump'); }
+    if(bonus>=7) floatText('빨라요! +'+add,b.x,b.y-40*S,'#ffe45c'); else floatText('+'+add,b.x,b.y-40*S,'#fff');
     SFX.catch(G.combo); burst(b.x,b.y,'#ffd23f',16); setMood('happy',.6); b.st='gone';
     G.bubbles.forEach(o=>{ if(o!==b&&o.st==='fall'){ o.st='pop'; o.age=0; burst(o.x,o.y,'#fff',5); } });
     if(G.combo>=3&&G.combo%3===0) { comboFlash('콤보 ×'+G.combo+'!'); }
@@ -497,6 +504,8 @@ function endStage(win){
     if(P.stars[si]===0) newSticker=true; if(stars>P.stars[si]) P.stars[si]=stars; saveProg(g);
     try{ CL.round({grade:g,unit:u,round:si+1,stars:stars,done:clearedCount(g,u),starSum:P.stars.reduce((a,b)=>a+b,0),learned:mastCount(g,u),total:unitTotal(g,u),redo:G.redo}); }catch(e){}
   }
+  G.newRec=false; G.prevBest=0;
+  if(win||G.chal){ const B=store.get('best',{}), k=bestKey(); G.prevBest=B[k]||0; if(G.score>G.prevBest){ B[k]=G.score; store.set('best',B); G.newRec=G.prevBest>0; } }
   document.title='END '+(win?'win':'lose')+' stars'+stars+' caught'+G.caught+' hearts'+G.hearts+' mast'+G.newMast;
   win ? SFX.win() : SFX.lose(); try{ speechSynthesis.cancel(); }catch(e){}
   showResult(win,stars,newSticker);
@@ -518,6 +527,8 @@ function showResult(win,stars,newSticker){
     h+='<h2>아쉬워요</h2><div class="res-n">괜찮아요, 한 번 더!</div>';
     if(G.newMast) h+='<div class="res-n" style="font-size:16px">익힌 낱말 +'+G.newMast+' 는 그대로예요</div>';
   }
+  if(win||G.chal){ h+='<div class="res-n" style="font-size:18px">점수 '+G.score+(G.newRec?' <span class="newrec">새 기록!</span>':(G.prevBest?' · 내 기록 '+G.prevBest:''))+'</div>'; }
+  if(G.missed.length){ h+='<div class="miss-t">다시 들어 봐요</div><div class="miss">'+G.missed.slice(0,4).map((m,i)=>'<button data-i="'+i+'">'+SVG.speaker+'<span><span class="mt"></span><small class="mk"></small></span></button>').join('')+'</div>'; }
   if(newCh) h+='<div class="newbox"><img src="'+charURL(ul-1)+'" alt=""><span>새 친구 '+newCh.name+'!</span></div>';
   h+='<div class="res-btns">';
   if(G.chal) h+='<button class="big" id="rAgain">또 도전</button><button class="pill" id="rMenu">나가기</button>';
@@ -529,6 +540,7 @@ function showResult(win,stars,newSticker){
   c.innerHTML=h+'</div>';
   $('#result').classList.add('show');
   const r=id=>document.getElementById(id);
+  c.querySelectorAll('.miss button').forEach(bt=>{ const m=G.missed[+bt.dataset.i]; bt.querySelector('.mt').textContent=m.en; bt.querySelector('.mk').textContent=m.ko; bt.onclick=()=>say(m.en); });
   if(r('rNext')) r('rNext').onclick=()=>startStage(g,u,si+1);
   if(r('rAgain')) r('rAgain').onclick=()=>startStage(g,u,si);
   r('rMenu').onclick=()=>{ $('#result').classList.remove('show'); G.started=false; if(G.chal){ renderTitle(); show('title'); } else openStages(u); };

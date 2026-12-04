@@ -20,9 +20,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2b6fd6;font-family:"J
 @keyframes bob{50%{transform:translateY(-6px)}}
 .tools{display:flex;gap:8px;align-items:center}
 .pill,.ib,.big,.gb{font-family:inherit;font-weight:800;border:0;cursor:pointer;color:#23305a}
-.pill{background:#fff;border-radius:22px;padding:9px 16px;font-size:16px;box-shadow:0 4px 0 #9fc3ee}
+.pill{background:#fff;border-radius:24px;padding:9px 18px;min-height:46px;font-size:17px;box-shadow:0 4px 0 #9fc3ee;display:inline-flex;align-items:center;gap:6px}
+.pill img{width:30px;height:30px;margin:-4px 0 -4px -6px}
 .pill:active,.big:active,.gb:active,.ib:active{transform:translateY(3px);box-shadow:none}
-.ib{width:42px;height:42px;border-radius:50%;background:#fff;box-shadow:0 4px 0 #9fc3ee;display:grid;place-items:center;padding:0}
+.ib{width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:0 4px 0 #9fc3ee;display:grid;place-items:center;padding:0}
 .ib svg{width:24px;height:24px}
 .big{background:linear-gradient(#ffd74a,#ffae1f);border-radius:28px;padding:14px 34px;font-size:22px;box-shadow:0 6px 0 #c47a00}
 .gradeRow{position:relative;z-index:2;display:flex;gap:10px;justify-content:center;padding:8px 14px}
@@ -48,7 +49,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2b6fd6;font-family:"J
 .sc:active{transform:translateY(3px)}
 .sc svg.ic{width:54px;height:54px}
 .sc b{display:block;font-size:17px;margin:2px 0}
-.sc.lock{filter:grayscale(1);opacity:.55;cursor:default}
+.sc.lock{filter:grayscale(1);opacity:.7;cursor:default}
+.sc .lk{position:absolute;right:8px;top:8px;width:26px;height:26px}
+.sc.shk{animation:shk .35s}
+@keyframes shk{20%{transform:translateX(-7px)}50%{transform:translateX(7px)}80%{transform:translateX(-4px)}}
 .sc.boss{background:linear-gradient(135deg,#ffe0e0,#ffc4d8)}
 .sc .stars svg{width:22px;height:22px}
 #game{background:#8fd3ff;touch-action:none}
@@ -73,6 +77,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2b6fd6;font-family:"J
 #prompt .snd{pointer-events:auto;border:0;width:52px;height:52px;border-radius:50%;background:linear-gradient(#5fb4ff,#2b7fe0);box-shadow:0 4px 0 #1a56a8;display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
 #prompt .snd svg{width:30px;height:30px}
 #prompt .snd:active{transform:translateY(3px);box-shadow:none}
+#scoreChip{position:absolute;left:12px;top:52px;background:rgba(255,255,255,.85);border-radius:16px;padding:3px 12px;font-weight:900;font-size:17px;color:#b57a00;box-shadow:0 3px 0 rgba(40,80,160,.25)}
+#scoreChip.bump{animation:bump .25s}
+@keyframes bump{40%{transform:scale(1.25)}}
+.miss{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.miss button{font-family:inherit;border:0;background:#eef4ff;border-radius:16px;min-height:46px;padding:4px 14px 4px 8px;font-weight:800;font-size:16px;color:#23305a;display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:0 3px 0 #b9cdee}
+.miss button svg{width:30px;height:30px;background:#2b7fe0;border-radius:50%;padding:5px;flex:none}
+.miss button small{display:block;color:#6a7aa6;font-size:13px;text-align:left}
+.miss-t{font-size:15px;font-weight:800;color:#6a7aa6}
+.newrec{color:#e5484d;font-weight:900;animation:bump .6s 3}
 #combo{position:absolute;left:0;right:0;top:46%;text-align:center;font-size:clamp(30px,8vw,60px);font-weight:900;color:#fff;-webkit-text-stroke:6px #ff7a1a;paint-order:stroke fill;pointer-events:none;opacity:0;transform:scale(.6)}
 #combo.on{animation:cb .9s ease-out}
 @keyframes cb{0%{opacity:0;transform:scale(.4)}20%{opacity:1;transform:scale(1.15)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1) translateY(-30px)}}
