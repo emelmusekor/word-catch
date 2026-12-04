@@ -167,6 +167,7 @@ function renderTitle(){
 }
 function openStages(u){
   sel.u=u; store.set('sel',sel);
+  try{ CL.open({grade:sel.g,unit:u,done:clearedCount(sel.g,u),starSum:up(sel.g,u).stars.reduce((a,b)=>a+b,0),learned:mastCount(sel.g,u),total:unitTotal(sel.g,u)}); }catch(e){}
   const U=units(sel.g)[u-1], p=up(sel.g,u);
   $('#stTitle').innerHTML=U.title+'<small>'+U.titleKo+'</small>';
   $('#stMast').textContent='🌟 '+mastCount(sel.g,u)+'/'+unitTotal(sel.g,u);
@@ -297,7 +298,7 @@ function buildItems(g,u,si){
 }
 function startStage(g,u,si){
   show('game'); actx();
-  G.grade=g; G.unit=u; G.stage=si; G.chal=(u===0); G.over=false; G.paused=false; G.hearts=3; G.combo=0; G.best=0; G.caught=0; G.score=0; G.newMast=0; G.retry=[]; G.idx=0; G.bubbles=[]; G.parts=[]; G.floats=[]; G.wait=.6; G.round=null; G.started=true;
+  G.grade=g; G.unit=u; G.stage=si; G.chal=(u===0); G.over=false; G.paused=false; G.hearts=3; G.combo=0; G.best=0; G.caught=0; G.score=0; G.newMast=0; G.retry=[]; G.idx=0; G.bubbles=[]; G.parts=[]; G.floats=[]; G.wait=.6; G.round=null; G.started=true; G.redo=0; try{ CL.begin(); }catch(e){}
   document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'));
   G.px=G.tx=W/2; G.mood=''; G.bossHP=G.bossMax=0; G.bossHit=0;
   G.before={stars:totalStars(), unlocked:unlockedN(), had:G.chal?null:up(g,u).stars[si]};
@@ -479,7 +480,7 @@ function finishItem(){
   const R=G.round, it=R.item; G.caught++;
   if(!G.chal){ const first=G.idx<G.firstPass&&!it.retry; if(first) G.doneFirst++; }
   const g=G.grade, u=G.chal?it.u:G.unit, P=up(g,u);
-  if(!P.mast[it.key]){ P.mast[it.key]=1; G.newMast++; saveProg(g); if(it.retry||R.miss){ floatText('다시 해냈어요!',G.px,rimY()-60*S,'#ffe45c'); } }
+  if(!P.mast[it.key]){ P.mast[it.key]=1; G.newMast++; saveProg(g); if(it.retry||R.miss){ G.redo=(G.redo||0)+1; floatText('다시 해냈어요!',G.px,rimY()-60*S,'#ffe45c'); } }
   if(it.kind==='boss'&&R.sub>=R.blanks.length){ SFX.boss(); }
   if(R.miss && !it.retry && !G.chal && it.kind!=='boss'){ G.retry.push(it); }
   if(!G.chal) G.idx++;
@@ -494,6 +495,7 @@ function endStage(win){
   } else if(win){
     stars=Math.max(1,Math.min(3,G.hearts)); const P=up(g,u);
     if(P.stars[si]===0) newSticker=true; if(stars>P.stars[si]) P.stars[si]=stars; saveProg(g);
+    try{ CL.round({grade:g,unit:u,round:si+1,stars:stars,done:clearedCount(g,u),starSum:P.stars.reduce((a,b)=>a+b,0),learned:mastCount(g,u),total:unitTotal(g,u),redo:G.redo}); }catch(e){}
   }
   document.title='END '+(win?'win':'lose')+' stars'+stars+' caught'+G.caught+' hearts'+G.hearts+' mast'+G.newMast;
   win ? SFX.win() : SFX.lose(); try{ speechSynthesis.cancel(); }catch(e){}
@@ -687,6 +689,7 @@ document.querySelectorAll('#coll .gb').forEach(b=>b.onclick=()=>{ SFX.tap(); ren
   if(q.has('mute')){ sndOn=false; refreshSnd(); }
   if(q.get('auto')!==null) G.auto = q.get('auto')||'good';
   renderTitle(); show('title');
+  try{ CL.mount($('#clHost')); CL.ready(function(i){ if(i.grade&&!q.get('g')){ sel.g=i.grade; store.set('sel',sel); if(G.screen==='title') renderTitle(); } }); }catch(e){}
   window.__wc={G,prog,startStage,up,units};
   const u=+q.get('u');
   if(u>=1&&u<=12){ sel.u=u; openStages(u); }
