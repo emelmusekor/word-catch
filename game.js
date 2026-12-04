@@ -347,7 +347,7 @@ const SAY_START = ['listen','spell','boss','first','rev','fake'];
 const SAY_AFTER = ['mean','pic','sent','qa','fill','fakeSent','order'];
 
 const FAILS={};
-const TIPS={listen:'들리는 낱말을 받아요',pic:'그림에 맞는 낱말!',mean:'뜻에 맞는 낱말을 받아요',first:'빠진 첫 글자를 받아요',wind:'바람에 풍선이 흔들려요',sent:'뜻에 맞는 말을 받아요',rush:'뜻에 맞는 낱말만 받아요',spell:'빠진 글자를 받아요',fake:'맞는 철자를 받아요',order:'조각을 차례로 받아요',crow:'떨어지는 걸 피해요',boss:'글자를 차례로 받아요',night:'바람과 방해꾼을 조심!',speed:'빨리 받아요!',review:'지난 낱말도 나와요',king:'글자를 차례로 받아요',qa:'알맞은 대답을 받아요',fill:'빈칸 낱말을 받아요',fakes:'순서가 맞는 문장!',rev:'영어에 맞는 뜻을 받아요',qa2:'대답과 빈칸을 받아요'};
+const TIPS={listen:'들리는 낱말을 받아요',pic:'그림에 맞는 낱말!',mean:'뜻에 맞는 낱말을 받아요',first:'빠진 첫 글자를 받아요',wind:'바람에 풍선이 흔들려요',sent:'뜻에 맞는 말을 받아요',rush:'뜻에 맞는 낱말만 받아요',spell:'빠진 글자를 받아요',fake:'맞는 철자를 받아요',order:'조각을 차례로 받아요',crow:'밤송이는 피해요!',boss:'글자를 차례로 받아요',night:'바람과 방해꾼을 조심!',speed:'빨리 받아요!',review:'지난 낱말도 나와요',king:'글자를 차례로 받아요',qa:'알맞은 대답을 받아요',fill:'빈칸 낱말을 받아요',fakes:'순서가 맞는 문장!',rev:'영어에 맞는 뜻을 받아요',qa2:'대답과 빈칸을 받아요'};
 let tipTimer=null;
 function showTip(){
   const sp=G.spec; if(!sp||G.chal||!TIPS[sp.id]) return;
@@ -536,14 +536,15 @@ function onCatch(b){
     finishItem();
   } else {
     SFX.wrong(); b.st='pop'; b.age=0; burst(b.x,b.y,'#ff5e5e',10); loseHeart(); floatText('앗!',b.x,b.y-30,'#ff5e5e');
-    if(G.hearts<=0){ G.wait=.6; R.dead=true; }
+    G.bubbles.forEach(o=>{ if(o.correct&&o.st==='fall'){ o.rev=1.8; if(G.hearts<=0) o.vy*=.15; } });
+    if(G.hearts<=0){ G.wait=1.3; R.dead=true; }
   }
 }
 function onMissFloor(b){
   const R=G.round; SFX.miss(); loseHeart(); b.st='floor'; b.age=0; floatText('놓쳤어요',b.x,rimY()-20*S,'#ff5e5e');
   G.bubbles.forEach(o=>{ if(o!==b&&o.st==='fall'&&!o.gold){ o.st='pop'; o.age=0; } });
   R.floorShow=true;
-  if(multiOf(R)){ G.wait=1.0; R.respawn=true; } else { G.wait=1.1; R.missDone=true; }
+  if(multiOf(R)){ G.wait=1.4; R.respawn=true; } else { G.wait=1.5; R.missDone=true; }
 }
 function finishItem(){
   const R=G.round, it=R.item; G.caught++;
@@ -625,7 +626,7 @@ function updateHaz(dt){
 /* ---------- 업데이트 ---------- */
 function moveBubbles(dt,R){
   for(const b of G.bubbles){
-    b.age+=dt; b.ph+=dt*2;
+    b.age+=dt; b.ph+=dt*2; if(b.rev>0) b.rev-=dt;
     if(b.st==='fall'){
       b.y+=b.vy*dt; if(G.wind&&!b.gold){ if(b.bx===undefined) b.bx=b.x-G.windOff; b.x=Math.max(b.bw/2+3,Math.min(W-b.bw/2-3,b.bx+G.windOff)); }
       if(b.age<.3) b.a=b.age/.3; else b.a=1;
@@ -634,11 +635,11 @@ function moveBubbles(dt,R){
         if(Math.abs(b.x-G.px)<=catchR(b)){ catchBubble(b); if(G.over) return; continue; }
       }
       if(b.y-b.bh/2>rim+36*S){
-        if(b.correct && !G.rush && !R.done && !R.floorShow) onMissFloor(b);
+        if(b.correct && !G.rush && !R.done && !R.floorShow && !R.dead) onMissFloor(b);
         else { b.st='fade'; b.age=0; }
       }
     } else if(b.st==='pop'||b.st==='gone'||b.st==='fade'){ if(b.age>.35) b.dead=true; }
-    else if(b.st==='floor'){ b.y+=b.vy*dt*.5; if(b.age>1.2) b.dead=true; }
+    else if(b.st==='floor'){ b.y+=b.vy*dt*.2; if(b.age>1.5) b.dead=true; }
   }
   G.bubbles=G.bubbles.filter(b=>!b.dead);
 }
@@ -774,7 +775,7 @@ function draw(){
   if(G.wind){ ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3*S; ctx.lineCap='round'; for(let i=0;i<9;i++){ const x=(((i*131+G.windX)%W)+W)%W, y=H*.14+((i*83)%(H*.62)), L=(26+i%3*10)*S*Math.sign(G.wind); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+L,y); ctx.stroke(); } }
   if(G.round && G.round.kind==='boss') drawBoss(hue);
   for(const h of G.hz) (G.grade===6?WL.hazard6:WL.hazard4)(ctx,h.x,h.y,h.r,G.t,h.age);
-  for(const b of G.bubbles) if(b.gold) drawBubble(b); for(const b of G.bubbles) if(!b.gold) drawBubble(b);
+  for(const b of G.bubbles) if(!b.gold) drawBubble(b); for(const b of G.bubbles) if(b.gold) drawBubble(b);
   const ch=Object.assign({},chars(G.grade)[curChar(G.grade)],{wk:wideK()});
   drawChar(ctx,ch,G.px,baseY(),S*1.0,G.t,G.stun>0?'sad':G.mood);
   if(G.stun>0){ ctx.fillStyle='#ffe45c'; for(let i=0;i<4;i++){ const a=G.t*6+i*1.57; WL.circ(ctx,G.px+Math.cos(a)*30*S,baseY()-148*S+Math.sin(a)*8*S,4*S); } }
@@ -788,6 +789,8 @@ function drawBubble(b){
   let a=b.a, sc=1;
   if(b.st==='pop'||b.st==='gone'||b.st==='fade'){ const k=Math.min(1,b.age/.35); a=1-k; sc=b.st==='gone'?1+k*.6:(b.st==='pop'?1+k*.3:1); }
   ctx.globalAlpha=Math.max(0,a); const wob=Math.sin(b.ph)*3*S;
+  const hl=(b.st==='floor'||b.rev>0);
+  if(hl) sc*=1+.05*Math.sin(b.age*14);
   ctx.translate(b.x+wob,b.y); ctx.scale(sc,sc);
   const w=b.bw,h=b.bh, col=b.col;
   let c0=col[0],c1=col[1]; if(b.st==='floor'){ c0='#ffe45c'; c1='#f2b400'; }
@@ -810,6 +813,8 @@ function drawBubble(b){
   ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=3; ctx.stroke();
   ctx.fillStyle='rgba(255,255,255,.35)'; rr(ctx,-w/2+8*S,-h/2+5*S,w*.5,h*.22,h*.11); ctx.fill();
   }
+  if(hl){ ctx.save(); ctx.strokeStyle='#fff6a8'; ctx.lineWidth=6*S; ctx.shadowColor='#ffd23f'; ctx.shadowBlur=18*S; rr(ctx,-w/2-5*S,-h/2-5*S,w+10*S,h+10*S,Math.min(h/2,w/2)+5*S); ctx.stroke(); ctx.restore();
+    ctx.font='900 '+(24*S)+'px "Malgun Gothic",sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineWidth=6*S; ctx.strokeStyle='rgba(30,40,90,.8)'; ctx.fillStyle='#ffe45c'; ctx.strokeText('정답!',0,-h/2-18*S); ctx.fillText('정답!',0,-h/2-18*S); }
   ctx.fillStyle='#fff'; ctx.strokeStyle='rgba(30,40,90,.55)'; ctx.lineWidth=4*S; ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.font='900 '+b.fs+'px "Malgun Gothic","Trebuchet MS",sans-serif';
   const L=b.lines, lh=b.fs*1.15; L.forEach((t,i)=>{ const y=(i-(L.length-1)/2)*lh+1; ctx.strokeText(t,0,y); ctx.fillText(t,0,y); });

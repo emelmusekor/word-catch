@@ -199,6 +199,7 @@ function koOfAnswer(g){ if(_koOf&&_koOf.g===g) return _koOf.m; const m={}; units
 const GENERIC_A = /^(yes|no|okay|sure|thank|thanks|good for|that's|me too)\b/i;
 function qaValid(it,g){ const v=new Set([it.s.en]); allQA(g).forEach(q=>{ if(q.q===it.q.en) v.add(q.a); }); return v; }
 function qaOk(it,g,t,valid){
+  if(/^What can we do\b/i.test(it.q.en)&&/^We should\b/.test(t)) return false;
   const f2=x=>tokens(x).slice(0,2).map(y=>core(y).toLowerCase()).join(' ');
   if(f2(t)===f2(it.s.en)&&tokens(t).length>2) return false;
   if(valid.has(t)||/\?$/.test(t)||GENERIC_A.test(t)||tokens(t).length<=4&&!/^I\b/.test(t)) return false;
