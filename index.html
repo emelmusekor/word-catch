@@ -7,10 +7,10 @@
 <div id="app">
  <!-- 시작 -->
  <section id="title" class="screen show">
-  <div class="sky"><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i></div>
+  <div class="sky"><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i><i class="pl"></i></div>
   <header class="top">
    <div class="logo"><span style="--c:#ff6b6b">워</span><span style="--c:#ffb62e">드</span><span class="sp"></span><span style="--c:#37c871">캐</span><span style="--c:#3aa0ff">치</span><span style="--c:#c46bff">!</span></div>
-   <div class="tools"><button id="bSound" class="ib" aria-label="소리"></button><button id="bColl" class="pill">모음집</button></div>
+   <div class="tools"><span id="coinT" class="coinchip"></span><button id="bSound" class="ib" aria-label="소리"></button><button id="bColl" class="pill">모음집</button></div>
   </header>
   <div class="gradeRow"><button data-g="4" class="gb">4학년</button><button data-g="6" class="gb">6학년</button></div>
   <div id="unitGrid"></div>
@@ -43,12 +43,14 @@
  <section id="coll" class="screen">
   <div class="sky"><i class="cl c1"></i><i class="cl c3"></i></div>
   <header class="top"><button id="cBack" class="pill">뒤로</button><div class="stt">모음집</div><span></span></header>
-  <div class="gradeRow tabs"><button data-t="c" class="gb on">친구들</button><button data-t="s" class="gb">스티커</button></div>
+  <div class="gradeRow tabs"><button data-t="c" class="gb on">친구들</button><button data-t="s" class="gb">스티커</button><button data-t="d" class="gb">꾸미기</button><button data-t="u" class="gb">강화</button></div>
   <div id="collBody"></div>
  </section>
 </div>
 <script src="classlink-config.js"></script>
 <script src="classlink.js" data-game="wc"></script>
 <script src="content.js"></script>
+<script src="stages.js"></script>
+<script src="world.js"></script>
 <script src="game.js"></script>
 </body></html>
