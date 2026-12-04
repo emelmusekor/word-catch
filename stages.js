@@ -195,13 +195,32 @@ function sentLabels(it,g,n){
 }
 let _koOf=null;
 function koOfAnswer(g){ if(_koOf&&_koOf.g===g) return _koOf.m; const m={}; units(g).forEach(u=>{ u.sentences.forEach(s=>m[s.en]=s.ko); (u.qa||[]).forEach(q=>m[q.a]=q.ko[1]); }); _koOf={g,m}; return m; }
+/* 같은 단원의 다른 대답 후보: 그 질문에도 맞을 수 있는 것(같은 질문 묶음·예/아니오·짧은 말)은 뺀다 */
+const GENERIC_A = /^(yes|no|okay|sure|thank|thanks|good for|that's|me too)\b/i;
+function qaValid(it,g){ const v=new Set([it.s.en]); allQA(g).forEach(q=>{ if(q.q===it.q.en) v.add(q.a); }); return v; }
+function qaOk(it,g,t,valid){
+  const f2=x=>tokens(x).slice(0,2).map(y=>core(y).toLowerCase()).join(' ');
+  if(f2(t)===f2(it.s.en)&&tokens(t).length>2) return false;
+  if(valid.has(t)||/\?$/.test(t)||GENERIC_A.test(t)||tokens(t).length<=4&&!/^I\b/.test(t)) return false;
+  const EN=['거야','거예요','있어','있어요'], kk=koKey(koOfAnswer(g)[t]||'').filter(z=>EN.indexOf(z)<0), mine=koKey(it.s.ko).filter(z=>EN.indexOf(z)<0); return !kk.some(z=>mine.includes(z));
+}
+const YESNO_Q = /^(are|is|do|does|can|would|will|did)\b/i;
+function qaSameUnit(it,g){
+  if(YESNO_Q.test(it.q.en)) return [];
+  const valid=qaValid(it,g), out=[], seen=new Set();
+  const push=t=>{ if(!seen.has(t)){ seen.add(t); if(qaOk(it,g,t,valid)) out.push(t); } };
+  shuffle(allQA(g).filter(q=>q.u===it.u).map(q=>q.a)).forEach(push);
+  shuffle(allSents(g).filter(s=>s.u===it.u).map(s=>s.en)).forEach(push);
+  return out;
+}
 function qaLabels(it,g,n){
-  const valid=new Set([it.s.en]); allQA(g).forEach(q=>{ if(q.q===it.q.en) valid.add(q.a); });
-  const kom=koOfAnswer(g), mine=koKey(it.s.ko), out=[], seen=new Set([it.s.en.toLowerCase()]);
-  const add=t=>{ const k=t.toLowerCase(); if(valid.has(t)||seen.has(k)) return false; const kk=koKey(kom[t]||''); if(kk.some(z=>mine.includes(z))) return false; seen.add(k); out.push(t); return true; };
-  (it.wrong||[]).forEach(add);
-  shuffle(allQA(g).filter(q=>q.u!==it.u)).forEach(q=>{ if(out.length<n-1) add(q.a); });
-  shuffle(allSents(g).filter(s=>s.u!==it.u)).forEach(s=>{ if(out.length<n-1) add(s.en); });
+  const valid=qaValid(it,g), out=[], seen=new Set([it.s.en.toLowerCase()]);
+  const add=t=>{ const k=t.toLowerCase(); if(out.length>=n-1||seen.has(k)||!qaOk(it,g,t,valid)) return; seen.add(k); out.push(t); };
+  qaSameUnit(it,g).forEach(add);
+  const dist=u=>u<it.u?it.u-u:100+u-it.u;
+  const near=shuffle(allQA(g).filter(q=>q.u!==it.u).map(q=>({t:q.a,u:q.u})).concat(allSents(g).filter(s=>s.u!==it.u).map(s=>({t:s.en,u:s.u})))).sort((a,b)=>dist(a.u)-dist(b.u));
+  near.forEach(x=>add(x.t));
+  (it.wrong||[]).forEach(t=>{ const k=t.toLowerCase(); if(out.length<n-1&&!seen.has(k)&&!valid.has(t)){ seen.add(k); out.push(t); } });
   return [{t:it.s.en,c:true}].concat(out.slice(0,n-1).map(t=>({t,c:false})));
 }
 function properSet(g){
@@ -276,5 +295,5 @@ function rushWrong(g,u,target,n){
   return out;
 }
 
-window.WCS = {wordConflictPub:wordConflict,SPEC,buildItems,randomItem,initRound,stepLabels,enOf,rushWords,rushWrong,unitWords,chunksOf,shuffle,rnd,spellable,wKey,sKey,candidates,allWords,allSents,units};
+window.WCS = {qaSameUnit,qaValid,qaOk,koKey,wordConflictPub:wordConflict,SPEC,buildItems,randomItem,initRound,stepLabels,enOf,rushWords,rushWrong,unitWords,chunksOf,shuffle,rnd,spellable,wKey,sKey,candidates,allWords,allSents,units};
 })();

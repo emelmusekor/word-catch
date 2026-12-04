@@ -347,6 +347,14 @@ const SAY_START = ['listen','spell','boss','first','rev','fake'];
 const SAY_AFTER = ['mean','pic','sent','qa','fill','fakeSent','order'];
 
 const FAILS={};
+const TIPS={listen:'들리는 낱말을 받아요',pic:'그림에 맞는 낱말!',mean:'뜻에 맞는 낱말을 받아요',first:'빠진 첫 글자를 받아요',wind:'바람에 풍선이 흔들려요',sent:'뜻에 맞는 말을 받아요',rush:'뜻에 맞는 낱말만 받아요',spell:'빠진 글자를 받아요',fake:'맞는 철자를 받아요',order:'조각을 차례로 받아요',crow:'떨어지는 걸 피해요',boss:'글자를 차례로 받아요',night:'바람과 방해꾼을 조심!',speed:'빨리 받아요!',review:'지난 낱말도 나와요',king:'글자를 차례로 받아요',qa:'알맞은 대답을 받아요',fill:'빈칸 낱말을 받아요',fakes:'순서가 맞는 문장!',rev:'영어에 맞는 뜻을 받아요',qa2:'대답과 빈칸을 받아요'};
+let tipTimer=null;
+function showTip(){
+  const sp=G.spec; if(!sp||G.chal||!TIPS[sp.id]) return;
+  const k=G.grade+':'+sp.id, seen=store.get('wctips',{})||{}; if(seen[k]) return;
+  seen[k]=1; store.set('wctips',seen);
+  const t=$('#tip'); t.textContent=TIPS[sp.id]; t.classList.add('on'); clearTimeout(tipTimer); tipTimer=setTimeout(()=>t.classList.remove('on'),2800);
+}
 function startStage(g,u,si){
   show('game'); actx();
   const NS=NSof(g); si=Math.max(0,Math.min(NS-1,si|0));
@@ -369,7 +377,8 @@ function startStage(g,u,si){
   const S0=G.spec, z=S0?S0.zone:0, first=!S0||si===0||stg(g)[si-1].zone!==z;
   G.banner=null;
   if(!G.chal && (first || S0.mirror)) G.banner={t:(S0.mirror?'거울 모드! 좌우가 반대예요':WS.SPEC[g].zones[z]),age:0};
-  if(G.rush){ rushNextTarget(); }
+  clearTimeout(tipTimer); $('#tip').classList.remove('on'); G.tipPend=true;
+  if(G.rush){ rushNextTarget(); showTip(); G.tipPend=false; }
   resize(); document.title='워드 캐치! '+(G.chal?'도전':g+'-'+u+'-'+(si+1));
 }
 function drawHearts(){ let h=''; for(let i=0;i<G.maxHearts;i++) h+=SVG.heart(i<G.hearts); $('#hearts').innerHTML=h; }
@@ -406,7 +415,7 @@ const multiOf = R => R.nsteps>1 || R.kind==='spell' || R.kind==='boss';
 function startRound(item){
   const R=WS.initRound(item); R.item=item;
   G.round=R; G.bubbles=[]; G.wait=0;
-  setPrompt(); spawn(); maybeGold();
+  setPrompt(); if(G.tipPend){ G.tipPend=false; showTip(); } spawn(); maybeGold();
   const en=WS.enOf(item);
   if(item.kind==='qa') setTimeout(()=>{ if(G.round===R && !G.over) say(item.q.en); },250);
   else if(SAY_START.includes(item.kind)) setTimeout(()=>{ if(G.round===R && !G.over) say(en); },250);
@@ -457,7 +466,7 @@ function labelLines(text,maxW,fs0,minFs,pref){
   if(best && (!one.ok || best.fs>one.fs)) return best;
   return {lines:[text],fs:one.fs};
 }
-const hudBottom = () => { const r=$('#prompt').getBoundingClientRect(); return Math.max(110*S, r.bottom+10); };
+const hudBottom = () => { const t=$('#tip'), r=(t.classList.contains('on')?t:$('#prompt')).getBoundingClientRect(); return Math.max(110*S, r.bottom+10); };
 function fallTime(){
   const sp=G.spec, base=G.grade===4?8.2:7.0;
   const z=G.chal?.6:(sp?sp.zone*.55:0), prog=G.chal?G.caught*.1:G.doneFirst*.18;
@@ -569,8 +578,9 @@ function spawnRush(){
   if(lane<0) return;
   const haveC=G.bubbles.some(b=>b.st==='fall'&&b.correct);
   const has=x=>G.bubbles.some(b=>b.st==='fall'&&b.word===x.en); let w=null;
-  if(!has(T)) w=T; else if(r.q[0]&&!has(r.q[0])&&Math.random()<.65) w=r.q[0]; else if(Math.random()<.5){ w=r.q[rnd(2)]; } else { const wr=WS.rushWrong(g,r.u,T,6); w=wr[rnd(wr.length)]||T; }
-  if(!w||(w.en!==T.en&&WS.wordConflictPub&&WS.wordConflictPub(w,T))) w=T;
+  const okW=x=>x&&!has(x)&&(x.en===T.en||!(WS.wordConflictPub&&WS.wordConflictPub(x,T)));
+  if(!has(T)) w=T; else if(okW(r.q[0])&&Math.random()<.65) w=r.q[0]; else { const pool=WS.rushWrong(g,r.u,T,8).filter(okW); if(Math.random()<.4&&okW(r.q[1])) w=r.q[1]; else w=pool[rnd(pool.length)]||null; }
+  if(!w) return;
   const bw=Math.min(laneW-6,170*S), bh=54*S, rr=labelLines(w.en,bw-24*S,26*S,13,0), y0=hudB+bh/2+4*S, ft=g===4?5.0:4.2;
   G.bubbles.push({x:10*S+laneW*(lane+.5),y:y0,bw,bh,lines:rr.lines,fs:rr.fs,correct:w.en===T.en,word:w.en,text:w.en,col:bubbleCol(),vy:(rimY()-y0)/ft,y0,ph:Math.random()*6,age:0,st:'fall',a:1,lane});
   if(Math.random()<.12){ const gy=hudB+40*S; G.bubbles.push({x:60*S+Math.random()*(W-120*S),y:gy,bw:54*S,bh:54*S,lines:['★'],fs:34*S,correct:false,gold:true,text:'★',col:['#ffe45c','#f2a900'],vy:(rimY()-gy)/(ft*1.1),y0:gy,ph:0,age:0,st:'fall',a:1}); }
@@ -784,9 +794,22 @@ function drawBubble(b){
   ctx.strokeStyle='rgba(60,70,110,.45)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,h/2); ctx.quadraticCurveTo(8*S,h/2+14*S,-4*S,h/2+26*S); ctx.stroke();
   ctx.fillStyle=c1; ctx.beginPath(); ctx.moveTo(-6*S,h/2+8*S); ctx.lineTo(6*S,h/2+8*S); ctx.lineTo(0,h/2-3*S); ctx.fill();
   const gr=ctx.createLinearGradient(0,-h/2,0,h/2); gr.addColorStop(0,c0); gr.addColorStop(1,c1);
+  if(b.word!==undefined && G.rush && G.grade===4){
+    ctx.fillStyle='#7a4a22'; rr(ctx,-4*S,-h/2-9*S,8*S,12*S,3*S); ctx.fill();
+    const g2=ctx.createLinearGradient(0,-h/2,0,h/2); g2.addColorStop(0,'#f6cf8a'); g2.addColorStop(1,'#c98b45');
+    ctx.fillStyle=g2; rr(ctx,-w*.47,-h/2+h*.28,w*.94,h*.72,h*.36); ctx.fill(); ctx.strokeStyle='#8a5a2b'; ctx.lineWidth=3; ctx.stroke();
+    ctx.fillStyle='#8a5326'; rr(ctx,-w/2,-h/2,w,h*.42,h*.2); ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=2; ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.18)'; ctx.lineWidth=2; for(let i=-3;i<=3;i++){ ctx.beginPath(); ctx.moveTo(i*w*.13-h*.1,-h/2+3*S); ctx.lineTo(i*w*.13+h*.1,-h/2+h*.38); ctx.stroke(); }
+  } else if(b.word!==undefined && G.rush && G.grade===6){
+    const k=14*S, gg=ctx.createLinearGradient(0,-h/2,0,h/2); gg.addColorStop(0,'#8ff0ff'); gg.addColorStop(1,'#7a5cff');
+    ctx.fillStyle=gg; ctx.beginPath(); ctx.moveTo(-w/2+k,-h/2); ctx.lineTo(w/2-k,-h/2); ctx.lineTo(w/2,0); ctx.lineTo(w/2-k,h/2); ctx.lineTo(-w/2+k,h/2); ctx.lineTo(-w/2,0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=3; ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.3)'; ctx.beginPath(); ctx.moveTo(-w/2+k,-h/2+3*S); ctx.lineTo(w/2-k,-h/2+3*S); ctx.lineTo(w/2-k-10*S,-h/2+h*.3); ctx.lineTo(-w/2+k+10*S,-h/2+h*.3); ctx.closePath(); ctx.fill();
+  } else {
   ctx.fillStyle=gr; if(b.gold){ ctx.beginPath(); ctx.ellipse(0,0,w/2,h/2,0,0,7); } else rr(ctx,-w/2,-h/2,w,h,Math.min(h/2,w/2)); ctx.fill();
   ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=3; ctx.stroke();
   ctx.fillStyle='rgba(255,255,255,.35)'; rr(ctx,-w/2+8*S,-h/2+5*S,w*.5,h*.22,h*.11); ctx.fill();
+  }
   ctx.fillStyle='#fff'; ctx.strokeStyle='rgba(30,40,90,.55)'; ctx.lineWidth=4*S; ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.font='900 '+b.fs+'px "Malgun Gothic","Trebuchet MS",sans-serif';
   const L=b.lines, lh=b.fs*1.15; L.forEach((t,i)=>{ const y=(i-(L.length-1)/2)*lh+1; ctx.strokeText(t,0,y); ctx.fillText(t,0,y); });
