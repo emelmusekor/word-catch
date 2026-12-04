@@ -604,8 +604,14 @@ addEventListener('keyup',e=>{ keys[e.key]=false; });
 cv.addEventListener('pointermove',e=>{ if(G.screen==='game'&&!G.paused&&!G.auto) G.tx=e.clientX; });
 cv.addEventListener('pointerdown',e=>{ actx(); if(G.screen==='game'&&!G.auto){ G.tx=e.clientX;
   if(!G.paused&&!G.over&&G.round&&!G.round.done){ const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top, pad=10*S;
-    const hit=G.bubbles.find(b=>b.st==='fall'&&b.correct&&b.age>.25&&Math.abs(x-b.x)<=b.bw/2+pad&&Math.abs(y-b.y)<=b.bh/2+pad);
-    if(hit){ onCatch(hit); } } } });
+    const hit=G.bubbles.find(b=>b.st==='fall'&&b.age>.25&&Math.abs(x-b.x)<=b.bw/2+pad&&Math.abs(y-b.y)<=b.bh/2+pad);
+    tapB=null;
+    if(hit){ if(hit.correct) onCatch(hit); else tapB={b:hit,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),r:G.round}; } } } });
+let tapB=null;
+cv.addEventListener('pointerup',e=>{ const t=tapB; tapB=null;
+  if(!t||t.id!==e.pointerId||G.screen!=='game'||G.paused||G.over||G.auto||G.round!==t.r||t.b.st!=='fall') return;
+  if(Math.hypot(e.clientX-t.x,e.clientY-t.y)<=12 && performance.now()-t.t<=350) onCatch(t.b); });
+cv.addEventListener('pointercancel',()=>{ tapB=null; });
 $('#game').addEventListener('pointermove',e=>{ if(e.target===$('#game')&&!G.auto) G.tx=e.clientX; });
 
 /* 그리기 */
