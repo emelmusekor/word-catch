@@ -430,8 +430,8 @@ function spawn(){
     else if(kind==='spell'||kind==='boss'){ bw=bh=68*S; lines=[L.t]; fs=36*S; }
     else { bw=Math.min(laneW-8,190*S); bh=58*S; const r=labelLines(L.t,bw-24*S,28*S,14); lines=r.lines; fs=r.fs; if(lines.length>1) bh=76*S; }
     const col=LANE_COL[rnd(LANE_COL.length)];
-    const y0=hudB-bh*0.5-(Math.random()*.55)*(rimY()-hudB)*0.5;
-    G.bubbles.push({x:mx+laneW*(i+.5)+(Math.random()-.5)*Math.max(0,laneW-bw-6), y:y0, bw,bh,lines,fs,correct:L.c,text:L.t,col,vy:(rimY()-hudB)/fallT, ph:Math.random()*6, age:0, st:'fall', a:1});
+    const y0=hudB+bh*0.5+4*S;
+    G.bubbles.push({x:mx+laneW*(i+.5)+(Math.random()-.5)*Math.max(0,laneW-bw-6), y:y0, bw,bh,lines,fs,correct:L.c,text:L.t,col,vy:(rimY()-y0)/fallT, y0, ph:Math.random()*6, age:0, st:'fall', a:1});
   });
 }
 G.unitCur = it => G.chal ? (it.u) : G.unit;
@@ -457,7 +457,7 @@ function onCatch(b){
   const R=G.round, it=R.item;
   if(b.correct){
     G.combo++; if(G.combo>G.best) G.best=G.combo;
-    const fr=Math.min(1,b.age*b.vy/Math.max(1,rimY()-hudBottom())), bonus=Math.round(10*(1-fr)), add=10+Math.min(G.combo,10)*2+bonus; G.score+=add;
+    const fr=Math.max(0,Math.min(1,(b.y-b.y0)/Math.max(1,rimY()-b.y0))), bonus=Math.round(10*(1-fr)), add=10+Math.min(G.combo,10)*2+bonus; G.score+=add;
     { const sc=$('#scoreChip'); sc.textContent=G.score+'점'; sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump'); }
     if(bonus>=7) floatText('빨라요! +'+add,b.x,b.y-40*S,'#ffe45c'); else floatText('+'+add,b.x,b.y-40*S,'#fff');
     SFX.catch(G.combo); burst(b.x,b.y,'#ffd23f',16); setMood('happy',.6); b.st='gone';
@@ -505,7 +505,7 @@ function endStage(win){
     try{ CL.round({grade:g,unit:u,round:si+1,stars:stars,done:clearedCount(g,u),starSum:P.stars.reduce((a,b)=>a+b,0),learned:mastCount(g,u),total:unitTotal(g,u),redo:G.redo}); }catch(e){}
   }
   G.newRec=false; G.prevBest=0;
-  if(win||G.chal){ const B=store.get('best',{}), k=bestKey(); G.prevBest=B[k]||0; if(G.score>G.prevBest){ B[k]=G.score; store.set('best',B); G.newRec=G.prevBest>0; } }
+  if(win||G.chal){ const B=store.get('best',{})||{}, k=bestKey(); G.prevBest=B[k]||0; if(G.score>G.prevBest){ B[k]=G.score; store.set('best',B); G.newRec=G.prevBest>0; } }
   document.title='END '+(win?'win':'lose')+' stars'+stars+' caught'+G.caught+' hearts'+G.hearts+' mast'+G.newMast;
   win ? SFX.win() : SFX.lose(); try{ speechSynthesis.cancel(); }catch(e){}
   showResult(win,stars,newSticker);
@@ -602,7 +602,10 @@ const keys={};
 addEventListener('keydown',e=>{ keys[e.key]=true; if(e.key==='Escape'&&G.screen==='game') pause(true); if(e.key===' '&&G.round){ e.preventDefault(); const it=G.round.item; say(it.w?it.w.en:it.s.en); } });
 addEventListener('keyup',e=>{ keys[e.key]=false; });
 cv.addEventListener('pointermove',e=>{ if(G.screen==='game'&&!G.paused&&!G.auto) G.tx=e.clientX; });
-cv.addEventListener('pointerdown',e=>{ actx(); if(G.screen==='game'&&!G.auto) G.tx=e.clientX; });
+cv.addEventListener('pointerdown',e=>{ actx(); if(G.screen==='game'&&!G.auto){ G.tx=e.clientX;
+  if(!G.paused&&!G.over&&G.round&&!G.round.done){ const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top, pad=10*S;
+    const hit=G.bubbles.find(b=>b.st==='fall'&&b.correct&&b.age>.25&&Math.abs(x-b.x)<=b.bw/2+pad&&Math.abs(y-b.y)<=b.bh/2+pad);
+    if(hit){ onCatch(hit); } } } });
 $('#game').addEventListener('pointermove',e=>{ if(e.target===$('#game')&&!G.auto) G.tx=e.clientX; });
 
 /* 그리기 */
