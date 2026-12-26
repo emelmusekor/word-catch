@@ -164,3 +164,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2b6fd6;font-family:"J
 /* 세로 화면: 점수가 문제 칸에 가리지 않게 */
 @media (max-width:820px){.hrow{align-items:flex-start}#scoreChip{top:38px;font-size:15px;padding:1px 10px;box-shadow:none}#prog{padding-top:6px}}
 @media (max-width:560px){#scoreChip{top:34px}}
+/* 태블릿·컴퓨터 첫 화면: 단원 카드를 크게 */
+@media (min-width:768px) and (min-height:640px){
+ #title #unitGrid{gap:14px}
+ #title .uc{min-height:clamp(96px,14.5vh,126px);padding:10px 10px 10px 70px}
+ #title .uc .no{width:50px;height:50px;left:12px;font-size:24px}
+ .uc b{font-size:17px;padding-right:0;text-wrap:balance}.uc small{font-size:14px;word-break:keep-all}.uc .st{font-size:14px}.uc .md{top:auto;bottom:8px}
+ #title .uc.chal{min-height:82px}
+}
+@media (min-width:1000px) and (min-height:640px){#title #unitGrid{grid-template-columns:repeat(4,minmax(0,1fr));max-width:1180px}}
+@media (min-width:1200px) and (min-height:640px){.uc b{font-size:18px}.uc small{font-size:15px}.uc .st{font-size:15px}}
