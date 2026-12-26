@@ -176,7 +176,7 @@ function letterLabels(it,R,n){
   return [{t:upc?ch.toUpperCase():ch.toLowerCase(),c:true}].concat(ds.map(c=>({t:upc?c.toUpperCase():c,c:false})));
 }
 function wordLabels(it,g,n,f){
-  const pool=allWords(g), own=pool.filter(w=>w.u===it.u), ok=w=>!wordConflict(w,it.w);
+  const pool=allWords(g), own=pool.filter(w=>w.u===it.u), ok=w=>!wordConflict(w,it.w)&&!(it.kind==='pic'&&ENGR.look(it.w.en,w.en)); /* 그림 하나로 둘 다 맞다고 할 수 있는 말은 뺀다 */
   const used=new Set([it.w[f].toLowerCase()]), out=[];
   /* 보기는 그 단원 낱말 먼저, 모자라면 가까운 앞 단원 -> 뒤 단원 순서 */
   const near=shuffle(pool.filter(w=>w.u!==it.u)).sort((a,b)=>{ const da=a.u<it.u?it.u-a.u:100+a.u-it.u, db=b.u<it.u?it.u-b.u:100+b.u-it.u; return da-db; });
@@ -185,17 +185,11 @@ function wordLabels(it,g,n,f){
   return [{t:it.w[f],c:true}].concat(T.map(t=>({t,c:false})));
 }
 function sentLabels(it,g,n){
-  const pool=allSents(g), own=pool.filter(s=>s.u===it.u), oth=pool.filter(s=>s.u!==it.u);
-  const endOf=t=>{ const m=/[.?!]+$/.exec(t); return m?m[0][0]:''; }, P=endOf(it.s.en);
-  const dist=u=>u<it.u?it.u-u:100+u-it.u;
-  const okS=s=>!sentConflict(s,it.s);
-  /* 끝 부호(. ? !)가 같은 문장을 먼저: 부호만 보고 고르는 길 막기 */
-  const ordered=shuffle(own).filter(okS).concat(shuffle(oth).sort((a,b)=>dist(a.u)-dist(b.u)).filter(okS));
-  const same=ordered.filter(s=>endOf(s.en)===P), diff=ordered.filter(s=>endOf(s.en)!==P);
-  const ownFirst=same.filter(s=>s.u===it.u).slice(0,Math.ceil((n-1)/2));
-  const used=new Set(ownFirst.map(s=>s.en)), picked=ownFirst.slice();
-  same.concat(diff).forEach(s=>{ if(picked.length<n-1&&!used.has(s.en)){ used.add(s.en); picked.push(s); } });
-  return [{t:it.s.en,c:true}].concat(picked.map(s=>({t:s.en,c:false})));
+  const pool=allSents(g).filter(s=>!sentConflict(s,it.s)), dist=u=>u<it.u?it.u-u:100+u-it.u;
+  /* 끝 부호는 정답과 같게(ENGR.marks). 같은 단원 문장은 절반까지만 */
+  const own=ENGR.marks(it.s.en,shuffle(pool.filter(s=>s.u===it.u)).map(s=>s.en)), oth=ENGR.marks(it.s.en,shuffle(pool.filter(s=>s.u!==it.u)).sort((a,b)=>dist(a.u)-dist(b.u)).map(s=>s.en));
+  const half=Math.ceil((n-1)/2), T=ENGR.marks(it.s.en,[...new Set(own.slice(0,half).concat(oth,own.slice(half)))]).slice(0,n-1);
+  return [{t:it.s.en,c:true}].concat(T.map(t=>({t,c:false})));
 }
 let _koOf=null;
 function koOfAnswer(g){ if(_koOf&&_koOf.g===g) return _koOf.m; const m={}; units(g).forEach(u=>{ u.sentences.forEach(s=>m[s.en]=s.ko); (u.qa||[]).forEach(q=>m[q.a]=q.ko[1]); }); _koOf={g,m}; return m; }
@@ -206,29 +200,9 @@ function qaOk(it,g,t,valid){
   if(/^What can we do\b/i.test(it.q.en)&&/^We should\b/.test(t)) return false;
   const f2=x=>tokens(x).slice(0,2).map(y=>core(y).toLowerCase()).join(' ');
   if(f2(t)===f2(it.s.en)&&tokens(t).length>2) return false;
-  if(qaClash(it.q.en,t)) return false;
+  if(ENGR.clash(it.q.en,t)) return false;
   if(valid.has(t)||/\?$/.test(t)||GENERIC_A.test(t)||tokens(t).length<=4&&!/^I\b/.test(t)) return false;
   const EN=['거야','거예요','있어','있어요'], kk=koKey(koOfAnswer(g)[t]||'').filter(z=>EN.indexOf(z)<0), mine=koKey(it.s.ko).filter(z=>EN.indexOf(z)<0); return !kk.some(z=>mine.includes(z));
-}
-/* 다른 물음의 대답이라도 이 물음에 맞을 수 있으면 오답 보기로 쓰지 않는다 (물음 꼴, 그 물음에 맞는 대답 꼴) */
-var QA_CLASH = [
-  [/^How (are|about) you\b/i, /^(I'm (great|fine|good|okay|sad|happy|angry)\b|Not |No, I'm not|Yes, I am)/i],
-  [/^How('s| is) your\b/i, /^It's (sweet|salty|sour|spicy|delicious|good|great)\b/i],
-  [/^(Are|Is|Can|Do|Does|Would|Will|May|Let's)\b/i, /^(Yes|No|Sure|Sorry|Sounds|Okay|Not |I'm (great|fine|good|okay|sad|happy|angry)\b)/i],
-  [/^Do you know anything about\b/i, /^It's (sweet|salty|delicious)\b/i],
-  [/\bWhere is\b|^Where's\b/i, /^It's (on|in|under|behind|next to|near|by) (the|front)\b/i],
-  [/^How can I get\b/i, /^(Take |It's in front)/i],
-  [/^(What can we do|How about)\b/i, /^(How about|We should)\b/i],
-  [/^When is\b/i, /^It's on\b/i],
-  [/^How often\b/i, /^((One|Two|Three|Four|Five|Six) times|Once|Twice|Every)\b/i],
-  [/^Why are you (?!happy)/i, /^Because (?!I won)/i],
-  [/^(What|Where) are you going\b/i, /^I'm going to\b/i],
-  [/How much is it\?$/i, /\bwon\.$/i],
-  [/^(Who is (he|she)|What does (he|she) do)\b/i, /^(He|She)'s (a|an|my)\b/i]
-];
-function qaClash(q, a) {
-  if (/What do you think\?$/i.test(q) && /^I (don't )?think\b/i.test(a)) return !(/\bshe's\b/i.test(a) !== /\bshe's\b/i.test(q) && !/^I think so/i.test(a));
-  return QA_CLASH.some(function (r) { return r[0].test(q) && r[1].test(a); });
 }
 const YESNO_Q = /^(are|is|do|does|can|would|will|did)\b/i;
 function qaSameUnit(it,g){
@@ -240,16 +214,13 @@ function qaSameUnit(it,g){
   return out;
 }
 function qaLabels(it,g,n){
-  const valid=qaValid(it,g), out=[], seen=new Set([it.s.en.toLowerCase()]);
-  const add=t=>{ const k=t.toLowerCase(); if(out.length>=n-1||seen.has(k)||!qaOk(it,g,t,valid)) return; seen.add(k); out.push(t); };
-  qaSameUnit(it,g).forEach(add);
-  const dist=u=>u<it.u?it.u-u:100+u-it.u;
-  const near=shuffle(allQA(g).filter(q=>q.u!==it.u).map(q=>({t:q.a,u:q.u})).concat(allSents(g).filter(s=>s.u!==it.u).map(s=>({t:s.en,u:s.u})))).sort((a,b)=>dist(a.u)-dist(b.u));
-  near.forEach(x=>add(x.t));
-  (it.wrong||[]).forEach(t=>{ const k=t.toLowerCase(); if(out.length<n-1&&!seen.has(k)&&!valid.has(t)){ seen.add(k); out.push(t); } });
-  if(/\?$/.test(it.s.en)&&out.length&&!out.slice(0,n-1).some(t=>/\?$/.test(t))){
-    const q=shuffle(allQA(g).filter(q=>!/^(how|what) about\b/i.test(q.q)&&q.q!==it.q.en&&!valid.has(q.q))).sort((a,b)=>dist(a.u)-dist(b.u))[0]; if(q) out[Math.min(out.length,n-1)-1]=q.q; }
-  return [{t:it.s.en,c:true}].concat(out.slice(0,n-1).map(t=>({t,c:false})));
+  const valid=qaValid(it,g), dist=u=>u<it.u?it.u-u:100+u-it.u, near=l=>shuffle(l).sort((a,b)=>dist(a.u)-dist(b.u)).map(x=>x.t);
+  let L;
+  if(/\?$/.test(it.s.en)) L=near(allQA(g).filter(q=>q.q!==it.q.en&&!valid.has(q.q)&&!ENGR.clash(it.q.en,q.q)).map(q=>({t:q.q,u:q.u}))); /* 대답이 물음꼴이면 오답도 물음꼴 */
+  else L=qaSameUnit(it,g).concat(near(allQA(g).map(q=>({t:q.a,u:q.u})).concat(allSents(g).map(s=>({t:s.en,u:s.u}))).filter(x=>x.u!==it.u&&qaOk(it,g,x.t,valid))), (it.wrong||[]).filter(t=>!valid.has(t)));
+  const out=[], seen=new Set([it.s.en.toLowerCase()]);
+  ENGR.marks(it.s.en,L).forEach(t=>{ const k=t.toLowerCase(); if(out.length<n-1&&!seen.has(k)){ seen.add(k); out.push(t); } });
+  return [{t:it.s.en,c:true}].concat(out.map(t=>({t,c:false})));
 }
 function properSet(g){
   const set=new Set(['i']); allSents(g).concat(allQA(g).map(q=>({en:q.a}))).forEach(s=>{ tokens(s.en).forEach((t,i,a)=>{ const c=core(t); if(i>0&&!/[.?!]$/.test(a[i-1])&&/^[A-Z]/.test(c)) set.add(c.toLowerCase()); if(/^I'/.test(c)) set.add(c.toLowerCase()); }); });
@@ -258,13 +229,10 @@ function properSet(g){
 /* 문장 가운데에서 대문자로 쓰는 낱말의 본디 꼴(Korea, Jiho) */
 function properForm(g,k){ for(const s of allSents(g)) for(const t of tokens(s.en)){ const c=core(t); if(c.toLowerCase()===k&&isCap(c)) return c; } return null; }
 function fakeSentLabels(it,g,n){
-  const t=tokens(it.s.en), last=t[t.length-1], m=/[.?!]+$/.exec(last), P=m?m[0]:'';
-  const body=t.slice(); body[body.length-1]=last.replace(/[.?!]+$/,'');
-  const prop=properSet(g), seen=new Set([it.s.en.toLowerCase()]), outs=[];
-  const render=a=>a.map((x,i)=>{ const c=core(x); let y=prop.has(c.toLowerCase())?x:x.toLowerCase(); return i===0?ucf(y):y; }).join(' ')+P;
-  for(let tries=0;tries<40&&outs.length<n-1;tries++){
-    const a=shuffle(body); if(a.join(' ')===body.join(' ')) continue;
-    const s=render(a); if(seen.has(s.toLowerCase())||window.ENGR&&ENGR.alsoOK(it.s.en,s)) continue; seen.add(s.toLowerCase()); outs.push(s);
+  const w=ENGR.bare(it.s.en), seen=new Set([it.s.en.toLowerCase()]), outs=[];
+  for(let tries=0;tries<60&&outs.length<n-1;tries++){
+    const s=ENGR.dress(it.s.en,shuffle(w)), k=s.toLowerCase(); /* 부호 자리와 첫 글자는 바른 문장과 같게 */
+    if(/^\d/.test(s)||seen.has(k)||ENGR.alsoOK(it.s.en,s)) continue; seen.add(k); outs.push(s);
   }
   if(outs.length<n-1){ sentLabels(it,g,n+2).slice(1).forEach(l=>{ if(outs.length<n-1&&!seen.has(l.t.toLowerCase())){ seen.add(l.t.toLowerCase()); outs.push(l.t); } }); }
   return [{t:it.s.en,c:true}].concat(outs.map(s=>({t:s,c:false})));
@@ -302,11 +270,13 @@ function orderLabels(it,R,g,n){
   allSents(g).forEach(s=>{ const cs=chunksOf(s.en,4); cs.forEach((t,i)=>{ const r=i===0?'f':(i===cs.length-1?'l':'m'); if(r===role) pool.push({t,u:s.u}); }); });
   let P=shuffle(pool.filter(x=>x.u===it.u)).concat(shuffle(pool.filter(x=>x.u!==it.u)));
   if(role==='m'&&P.length<n){ allSents(g).forEach(s=>chunksOf(s.en,4).forEach((t,i,a)=>{ if(i>0&&i<a.length-1) return; if(i===0) P.push({t:t.toLowerCase(),u:s.u}); })); }
-  const out=[], seen=new Set([correct.toLowerCase()]);
-  for(const x of P){ if(out.length>=n-1) break; const k=x.t.toLowerCase(); if(seen.has(k)||own.has(k)) continue; seen.add(k); out.push(x.t); }
-  const tail=/[.?!]+$/, P1=(tail.exec(correct)||[''])[0], fix=t=>role==='l'?t.replace(tail,'')+P1:t;
-  const T=sameCap(out,correct,t=>{ const x=P.find(x=>!seen.has(x.t.toLowerCase())&&!own.has(x.t.toLowerCase())&&t(x.t)); return x&&x.t; });
-  return [{t:correct,c:true}].concat([...new Set(T.map(fix))].filter(t=>t.toLowerCase()!==correct.toLowerCase()).map(t=>({t,c:false})));
+  /* 조각 끝의 부호(. ? ! ,)는 정답 조각과 같게 맞춘다 */
+  const tail=/[.?!,]+$/, P1=(tail.exec(correct)||[''])[0], fix=t=>t.replace(tail,'')+P1;
+  const out=[], seen=new Set([correct.toLowerCase()]), ok=t=>!seen.has(t.toLowerCase())&&!own.has(t.toLowerCase());
+  P=P.filter(x=>!own.has(x.t.toLowerCase())).map(x=>fix(x.t));
+  for(const t of P){ if(out.length>=n-1) break; if(ok(t)){ seen.add(t.toLowerCase()); out.push(t); } }
+  const T=sameCap(out,correct,f=>P.find(t=>ok(t)&&f(t)));
+  return [{t:correct,c:true}].concat(T.map(t=>({t,c:false})));
 }
 function stepLabels(it,R,g,nW,nS){
   const k=it.kind;
