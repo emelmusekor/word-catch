@@ -435,7 +435,7 @@ function startStage(g,u,si){
   const NS=NSof(g); si=Math.max(0,Math.min(NS-1,si|0));
   G.grade=g; G.unit=u; G.stage=si; G.chal=(u===0); G.spec=G.chal?null:stg(g)[si];
   G.over=false; G.paused=false; G.combo=0; G.best=0; G.caught=0; G.score=0; G.newMast=0; G.retry=[]; G.idx=0; G.bubbles=[]; G.hz=[]; G.parts=[]; G.floats=[]; G.wait=.6; G.round=null; G.started=true; G.redo=0; G.missed=[]; G.goldCoins=0; G.rings=[]; G.shots=[]; G.perk=null; G.flash=0; G.flashCol='#fff'; G.catchK=0; G.jy=0; G.jv=0; G.jbuf=-9; G.landK=0; G.jcool=0; G.jGot=false; G.jumpN=0; G.nuts=[]; G.nutGot=0; G.jHigh=0; G.pf=0; G.pfLv=0; G.pfAt=-1; G.hintQ=null; G.pullQ=null; G.pullN=0; G.tipJ=null; G.tipN=0;
-  G.t0=G.t; G.inputT=G.t; G.spT=G.t; G.lazyN=0; G.stun=0; G.wind=0; G.windOff=0; G.windPh=Math.random()*6; G.hzT=4+Math.random()*3; G.rush=null; G.mirror=!!(G.spec&&G.spec.mirror);
+  G.t0=G.t; G.inputT=G.t; G.spT=G.t; G.lazyN=0; G.slowK=G.auto?1:1+(PACE[G.grade]-1)*.7; if(!G.auto) PACE[G.grade]=G.slowK; G.stun=0; G.wind=0; G.windOff=0; G.windPh=Math.random()*6; G.hzT=4+Math.random()*3; G.rush=null; G.mirror=!!(G.spec&&G.spec.mirror);
   $('#scoreChip').textContent='0점'; try{ CL.begin(); }catch(e){}
   document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'));
   const w=wl(g); G.own=w.own; G.wideN=w.wide; { const t=store.get('wctips',{})||{}; G.hintOff=(+t.jumpOk||0)>=2||(+t.jumpHint||0)>=10; G.pullOff=(+t.pullOk||0)>=2||(+t.pullHint||0)>=10; }
@@ -595,7 +595,7 @@ function fallTime(labels){
   const k=G.round?G.round.kind:'';
   const adj=(k==='spell'||k==='sent'||k==='qa'||k==='fakeSent'||k==='fill')?1.5:(k==='order'?-1.8:0);
   const e=(G.help?1.25:1)*(G.perk&&G.perk.k==='slow'?1.35:1), f=(sp&&sp.f?sp.f:1)*[1,.5,.36,.3][Math.min(3,G.lazyN||0)]*e;
-  return Math.max(G.lazyN?2.2:G.chal?3.2:(f<1?2.6:3.2),(base+adj-z-prog-Math.min(G.combo,10)*.12)*f,G.lazyN?0:readFall(labels)*Math.min(1.35,e));
+  return Math.max(G.lazyN?2.2:G.chal?3.2:(f<1?2.6:3.2),(base+adj-z-prog-Math.min(G.combo,10)*.12)*f,G.lazyN?0:Math.min(36,readFall(labels)*Math.min(1.35,e)*(G.chal?1:G.slowK)));
 }
 function bubbleCol(){ return (G.grade===6?LANE_COL6:LANE_COL)[rnd(LANE_COL.length)]; }
 function makeBubble(L,i,n,mode,fallT){
@@ -692,7 +692,9 @@ function onCatch(b){
   }
 }
 /* 손을 떼고 있으면 다음 풍선부터 빨리 떨어진다 */
-const lazyMark=()=>{ G.lazyN=G.inputT<G.spT?(G.lazyN||0)+1:0; };
+const lazyMark=()=>{ G.lazyN=G.inputT<G.spT?(G.lazyN||0)+1:0; if(!G.chal){ G.slowK=Math.min(2,G.slowK+.3); if(!G.auto) PACE[G.grade]=G.slowK; } };
+/* 놓칠 때마다 늘어나는 읽기 여유. 켜 둔 동안 학년마다 다음 판으로 이어진다 */
+const PACE={4:1,6:1};
 function onMissFloor(b){
   const R=G.round; lazyMark(); SFX.miss(); loseHeart(); b.st='floor'; b.age=0; floatText('놓쳤어요',b.x,floorRim()-20*S,'#ff5e5e');
   G.bubbles.forEach(o=>{ if(o!==b&&o.st==='fall'&&!o.gold){ o.st='pop'; o.age=0; } });
