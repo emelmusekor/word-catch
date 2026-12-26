@@ -594,8 +594,8 @@ function fallTime(labels){
   const z=G.chal?.6:(sp?sp.zone*.55:0), prog=G.chal?G.caught*.1:G.doneFirst*.18;
   const k=G.round?G.round.kind:'';
   const adj=(k==='spell'||k==='sent'||k==='qa'||k==='fakeSent'||k==='fill')?1.5:(k==='order'?-1.8:0);
-  const e=(G.help?1.25:1)*(G.perk&&G.perk.k==='slow'?1.35:1), f=(sp&&sp.f?sp.f:1)*(G.lazyN?.6:1)*e;
-  return Math.max(G.chal?3.2:(f<1?2.6:3.2),(base+adj-z-prog-Math.min(G.combo,10)*.12)*f,G.lazyN?0:readFall(labels)*Math.min(1.35,e));
+  const e=(G.help?1.25:1)*(G.perk&&G.perk.k==='slow'?1.35:1), f=(sp&&sp.f?sp.f:1)*[1,.5,.36,.3][Math.min(3,G.lazyN||0)]*e;
+  return Math.max(G.lazyN?2.2:G.chal?3.2:(f<1?2.6:3.2),(base+adj-z-prog-Math.min(G.combo,10)*.12)*f,G.lazyN?0:readFall(labels)*Math.min(1.35,e));
 }
 function bubbleCol(){ return (G.grade===6?LANE_COL6:LANE_COL)[rnd(LANE_COL.length)]; }
 function makeBubble(L,i,n,mode,fallT){
@@ -697,7 +697,7 @@ function onMissFloor(b){
   const R=G.round; lazyMark(); SFX.miss(); loseHeart(); b.st='floor'; b.age=0; floatText('놓쳤어요',b.x,floorRim()-20*S,'#ff5e5e');
   G.bubbles.forEach(o=>{ if(o!==b&&o.st==='fall'&&!o.gold){ o.st='pop'; o.age=0; } });
   R.floorShow=true;
-  if(multiOf(R)){ G.wait=1.4; R.respawn=true; } else { G.wait=1.5; R.missDone=true; }
+  const w=G.lazyN>1?.7:1.5; if(multiOf(R)){ G.wait=Math.min(1.4,w); R.respawn=true; } else { G.wait=w; R.missDone=true; }
 }
 function finishItem(){
   const R=G.round, it=R.item; G.caught++;
