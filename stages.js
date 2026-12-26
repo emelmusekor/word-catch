@@ -264,7 +264,7 @@ function fakeSentLabels(it,g,n){
   const render=a=>a.map((x,i)=>{ const c=core(x); let y=prop.has(c.toLowerCase())?x:x.toLowerCase(); return i===0?ucf(y):y; }).join(' ')+P;
   for(let tries=0;tries<40&&outs.length<n-1;tries++){
     const a=shuffle(body); if(a.join(' ')===body.join(' ')) continue;
-    const s=render(a); if(seen.has(s.toLowerCase())) continue; seen.add(s.toLowerCase()); outs.push(s);
+    const s=render(a); if(seen.has(s.toLowerCase())||window.ENGR&&ENGR.alsoOK(it.s.en,s)) continue; seen.add(s.toLowerCase()); outs.push(s);
   }
   if(outs.length<n-1){ sentLabels(it,g,n+2).slice(1).forEach(l=>{ if(outs.length<n-1&&!seen.has(l.t.toLowerCase())){ seen.add(l.t.toLowerCase()); outs.push(l.t); } }); }
   return [{t:it.s.en,c:true}].concat(outs.map(s=>({t:s,c:false})));
