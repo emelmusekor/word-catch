@@ -1,5 +1,5 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#2b6fd6;font-family:"Jua","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#23305a;touch-action:none}
+html,body{word-break:keep-all;overflow-wrap:break-word;margin:0;height:100%;overflow:hidden;background:#2b6fd6;font-family:"Jua","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#23305a;touch-action:none}
 #app{position:fixed;inset:0}
 .screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;background:linear-gradient(#6cc3ff,#bfeaff 60%,#d9f6ff)}
 .screen.show{display:flex}
