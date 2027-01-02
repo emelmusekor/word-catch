@@ -98,7 +98,7 @@ const ICON={
  bub:ic('#ff8f6b','<path d="M13 20a6 6 0 016-6h22a6 6 0 016 6v13a6 6 0 01-6 6H27l-9 8v-8a6 6 0 01-5-6z" fill="#fff"/><text x="30" y="34" text-anchor="middle" font-size="16" font-weight="900" fill="#ff5e5e" font-family="Malgun Gothic,sans-serif">뜻</text>'),
  pic:ic('#37c871','<rect x="13" y="15" width="34" height="28" rx="5" fill="#fff"/><circle cx="23" cy="25" r="4" fill="#ffc928"/><path d="M15 41l10-11 7 7 6-5 8 9z" fill="#37c871"/>'),
  lines:ic('#c46bff','<rect x="13" y="17" width="34" height="6" rx="3" fill="#fff"/><rect x="13" y="27" width="26" height="6" rx="3" fill="#fff"/><rect x="13" y="37" width="30" height="6" rx="3" fill="#fff"/>'),
- abc:ic('#ffb62e',gl('Ab_',22)),
+ abc:ic('#ffb62e',gl('Ab_',22,'#5a3200')),
  bolt:ic('#ff7a1a','<path d="M34 8L16 34h11l-3 18 20-28H32z" fill="#fff"/>'),
  boss:ic('#ff5e7e','<path d="M12 36c0-12 8-20 18-20s18 8 18 20c0 6-8 9-18 9s-18-3-18-9z" fill="#fff"/><circle cx="23" cy="31" r="4" fill="#3a2a5a"/><circle cx="37" cy="31" r="4" fill="#3a2a5a"/><path d="M22 40l4-4 4 4 4-4 4 4" stroke="#3a2a5a" stroke-width="2.5" fill="none" stroke-linejoin="round"/><path d="M14 20l5 8M46 20l-5 8" stroke="#ffc928" stroke-width="5" stroke-linecap="round"/>'),
  first:ic('#2fb8a6',gl('A',30)+'<rect x="14" y="44" width="32" height="3.5" rx="2" fill="#fff"/>'),
